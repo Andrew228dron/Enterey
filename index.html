@@ -123,7 +123,7 @@
     <div class="money">💰 <span id="money-val">0</span>$</div>
     <div><b>WASD</b> | <b>E</b>: Инвентарь | <b>К</b>: Чертёж</div>
     <span id="mp-status" style="color:#f1c40f;">🟡 Офлайн</span>
-    <button id="btn-toggle-mobile" style="background:#8e44ad;">📱 Кнопки</button>
+    <button id="btn-toggle-mobile" style="background:#8e44ad;" onclick="const m=document.getElementById('mobile-controls'); m.style.display = (m.style.display==='block' ? 'none' : 'block');">📱 Кнопки</button>
     <button id="btn-save-now" style="background:#2980b9;">💾 Сохранить</button>
     <button id="btn-reset-save" style="background:#c0392b;">🗑️ Сброс</button>
   </div>
@@ -266,6 +266,18 @@
   </div>
 </div>
 
+<div id="mobile-controls">
+  <div class="dpad">
+    <div class="m-btn" data-key="KeyW" style="top:0; left:47px;">▲</div>
+    <div class="m-btn" data-key="KeyS" style="bottom:0; left:47px;">▼</div>
+    <div class="m-btn" data-key="KeyA" style="top:47px; left:0;">◀</div>
+    <div class="m-btn" data-key="KeyD" style="top:47px; right:0;">▶</div>
+  </div>
+  <div class="m-actions">
+    <button class="m-act-btn" id="m-btn-bp">📐 Чертёж [К]</button>
+    <button class="m-act-btn" id="m-btn-inv">🎒 Инвентарь [E]</button>
+  </div>
+</div>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
