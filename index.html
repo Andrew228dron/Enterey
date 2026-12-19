@@ -1487,6 +1487,26 @@ if (loadGame()) {
 updateCwUI();
 updateCsUI();
 updateUI();
+document.querySelectorAll('.m-btn').forEach(btn => {
+  const code = btn.dataset.key;
+  const press = (e) => { e.preventDefault(); state.keys[code] = true; };
+  const release = (e) => { e.preventDefault(); state.keys[code] = false; };
+  btn.addEventListener('touchstart', press, { passive: false });
+  btn.addEventListener('touchend', release, { passive: false });
+  btn.addEventListener('mousedown', press);
+  btn.addEventListener('mouseup', release);
+  btn.addEventListener('mouseleave', release);
+});
+
+document.getElementById('m-btn-bp').onclick = () => {
+  if (state.bpOpen) {
+    state.bpOpen = false;
+    document.getElementById('blueprint-modal').style.display = 'none';
+  } else {
+    openBlueprint(5);
+  }
+};
+document.getElementById('m-btn-inv').onclick = () => toggleFullInventory();
 animate();
 </script>
 </body>
