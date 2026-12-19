@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Планета Ентерей 3D — Космос, Goma и Мультиплеер</title>
+<style>
+  * { box-sizing: border-box; font-family: sans-serif; user-select: none; }
+  body { margin: 0; background: #12101c; color: #f0f0f5; overflow: hidden; }
+  #hud-top {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 18px; background: rgba(29, 25, 43, 0.92);
+    border-bottom: 2px solid #3a3254;
+  }
+  #tutorial-box {
+    background: #2b2440; padding: 6px 12px;
+    border-left: 4px solid #f5b041; border-radius: 4px; font-size: 13px;
+  }
+  #tut-mini-wrap {
+    display: none; align-items: center; gap: 10px;
+    margin-top: 6px; background: #1d192b; padding: 6px 10px; border-radius: 6px;
+  }
+  .mini-grid {
+    display: grid; grid-template-columns: repeat(5, 10px);
+    grid-template-rows: repeat(5, 10px); gap: 2px;
+  }
+  .m-0 { width: 10px; height: 10px; background: #2b2440; border: 1px solid #483d6b; }
+  .m-1 { width: 10px; height: 10px; background: #c68642; border: 1px solid #f5b041; }
+  #stats { display: flex; gap: 10px; font-weight: bold; font-size: 12px; align-items: center; }
+  .money { color: #2ecc71; }
+  .planet-badge { background: #483d6b; padding: 4px 10px; border-radius: 12px; color: #f1c40f; }
+  #hud-bottom {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    z-index: 5; display: flex; gap: 6px; padding: 6px 10px;
+    background: rgba(29, 25, 43, 0.94); border: 2px solid #3a3254; border-radius: 10px;
+  }
+  .slot {
+    background: #2b2440; border: 2px solid #483d6b; border-radius: 6px;
+    padding: 4px 8px; text-align: center; min-width: 76px; cursor: pointer; font-size: 12px;
+  }
+  .slot.active { border-color: #f5b041; background: #382f54; }
+  .slot span { display: block; font-size: 9px; color: #bbb; }
+  .slot b { font-size: 13px; }
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(10, 8, 18, 0.88);
+    justify-content: center; align-items: center; z-index: 20;
+  }
+  .bp-window {
+    background: #1b263b; border: 3px solid #415a77; border-radius: 10px;
+    width: 880px; padding: 16px; max-height: 92vh; overflow-y: auto;
+  }
+  .bp-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #415a77; padding-bottom: 8px; margin-bottom: 12px;
+  }
+  .bp-body { display: flex; gap: 16px; }
+  #bp-3d-box {
+    width: 360px; height: 340px; background: #161922;
+    border: 2px solid #778da9; border-radius: 8px; overflow: hidden; position: relative;
+  }
+  #cut-toast {
+    position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.78);
+    color: #00ff88; padding: 4px 8px; border-radius: 4px; font-size: 11px; pointer-events: none;
+  }
+  .bp-tools { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+  .tool-group { background: #0d1b2a; padding: 8px; border-radius: 6px; }
+  .tool-group h4 { margin: 0 0 5px 0; font-size: 12px; color: #e0e1dd; }
+  button {
+    background: #415a77; color: #fff; border: none; padding: 5px 9px;
+    border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 11px; margin: 2px;
+  }
+  button:hover { background: #5c7a9e; }
+  button.selected { outline: 2px solid #f1c40f; background: #2b4c7e; }
+  button.btn-create { background: #27ae60; width: 100%; padding: 9px; font-size: 13px; }
+  button.btn-part { background: #d35400; width: 100%; padding: 7px; font-size: 12px; margin-top: 4px; }
+  textarea {
+    width: 100%; background: #090d16; color: #00ff88; font-family: monospace;
+    padding: 8px; border: 1px solid #415a77; border-radius: 4px;
+  }
+  .inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .inv-card {
+    background: #0d1b2a; border: 1px solid #415a77; padding: 8px;
+    border-radius: 6px; text-align: center; cursor: pointer;
+  }
+  .inv-card:hover { border-color: #f1c40f; }
+</style>
+</head>
+<body>
+<div id="hud-top">
+  <div id="tutorial-box">
+    <div>📜 <b>Обучение:</b> Добывай деревья (ЛКМ по дереву рядом). Нужно: <span id="tut-progress">0/9</span></div>
+    <div id="tut-mini-wrap">
+      <div class="mini-grid" id="mini-wb-grid"></div>
+      <span style="font-size:11px; color:#f5b041;">⬅ Выложи в чертеже (<b>К</b>) на Y=0 для <b>Workbench</b></span>
+    </div>
+  </div>
+  <div id="stats">
+    <div class="planet-badge">🪐 Планета: <span id="planet-name">Ентерей</span></div>
+    <div class="money">💰 <span id="money-val">0</span>$</div>
+    <div><b>WASD</b> | <b>E</b>: Инвентарь | <b>К</b>: Чертёж</div>
+    <span id="mp-status" style="color:#f1c40f;">🟡 Офлайн</span>
+    <button id="btn-save-now" style="background:#2980b9;">💾 Сохранить</button>
+    <button id="btn-reset-save" style="background:#c0392b;">🗑️ Сброс</button>
+  </div>
+</div>
+
+<div id="hud-bottom">
+  <div class="slot active" data-item="axe">🪓 Топор <span>Добыча</span></div>
+  <div class="slot" data-item="wood">🪵 Дерево <b id="inv-wood">0</b></div>
+  <div class="slot" data-item="stone">🪨 Камень <b id="inv-stone">0</b></div>
+  <div class="slot" data-item="yellow">🟡 Краска <b id="inv-yellow">25</b></div>
+  <div class="slot" data-item="paper">📄 Бумага <b id="inv-paper">0</b></div>
+  <div class="slot" data-item="part">🪚 Изделия <b id="inv-part">0</b></div>
+  <div class="slot" data-item="workbench">🛠️ Верстак <b id="inv-workbench">0</b></div>
+  <div class="slot" data-item="bigwb">🏭 Бол.Верстак <b id="inv-bigwb">0</b></div>
+  <div class="slot" data-item="pad">🚀 Площадка[P] <b id="inv-pad">0</b></div>
+  <div class="slot" data-item="rocket">🛸 Ракета <b id="inv-rocket">0</b></div>
+</div>
+<div id="blueprint-modal" class="modal-bg">
+  <div class="bp-window">
+    <div class="bp-header">
+      <h2 id="bp-title">📐 BLENDER-ЧЕРТЁЖ 5×5×5 (ПКМ: вращать, Колесо: зум)</h2>
+      <div>
+        <button id="btn-tab-draw">3D Чертёж</button>
+        <button id="btn-tab-book">📖 Справочник</button>
+        <button id="btn-tab-goma">Код Goma</button>
+      </div>
+    </div>
+    <div id="tab-draw" class="bp-body">
+      <div>
+        <div id="bp-3d-box"><div id="cut-toast">ПКМ: вращать | ЛКМ: поставить | Вырезать: +1</div></div>
+        <div style="margin-top:6px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <button id="bp-rot-l">◀ Поворот</button>
+            <button id="bp-rot-r">Поворот ▶</button>
+            <button id="bp-y-down">Y -</button>
+            <b id="bp-y-label" style="color:#f1c40f; font-size:12px;">Y: 0</b>
+            <button id="bp-y-up">Y +</button>
+          </div>
+          <button id="bp-fill-stone">🪨 Пол Y=0 камнем</button>
+        </div>
+      </div>
+      <div class="bp-tools">
+        <div class="tool-group">
+          <h4>1. Материалы и 3D-резка:</h4>
+          <button id="tool-wood" class="selected" data-tool="wood">🪵 Дерево</button>
+          <button id="tool-stone" data-tool="stone">🪨 Камень</button>
+          <button id="tool-yellow" data-tool="yellow">🎨 Покрасить</button>
+          <button id="tool-paper" data-tool="paper">📄 Бумага</button>
+          <button id="tool-part" data-tool="part">🪚 Изделия (доски)</button>
+          <button id="tool-crystal" data-tool="crystal">❄️ Кристалл</button>
+          <button id="tool-magma" data-tool="magma">🔥 Магма</button>
+          <button id="tool-cut" data-tool="cut">✂️ Вырезать (+1)</button>
+        </div>
+        <div class="tool-group">
+          <h4>2. Действия и Свои структуры:</h4>
+          <button id="btn-clear">📥 Убрать всё в инвентарь</button>
+          <button id="btn-save-3d-custom" style="background:#8e44ad;">💾 Сохранить как свою структуру (Goma)</button>
+        </div>
+        <div class="tool-group">
+          <div id="recipe-preview" style="margin-bottom:6px;color:#f1c40f;font-size:12px;">Рецепт: Пусто</div>
+          <button class="btn-create" id="btn-craft">✨ СОЗДАТЬ СТРУКТУРУ / ПРЕДМЕТ</button>
+          <button class="btn-part" id="btn-craft-part">🪚 ИЗДЕЛИЯ (переработать блоки в доски)</button>
+        </div>
+      </div>
+    </div>
+    <div id="tab-book" style="display:none;">
+      <p id="book-lock-msg" style="color:#f5b041; font-size:13px;">
+        🔒 Собери 3 листа бумаги на планете и скрафти <b>Справочник</b> в 3D-чертеже!
+      </p>
+      <div id="book-content" style="display:none;">
+        <h4 style="margin:4px 0; color:#778da9;">Авто-шаблоны оригинальных и твоих 3D-структур:</h4>
+        <div id="book-presets" style="margin-bottom:10px; max-height:220px; overflow-y:auto;"></div>
+        <p style="font-size:12px; color:#aaa;">
+          💡 Выложи 3D-форму во вкладке «3D Чертёж» и нажми <b>«💾 Сохранить как свою структуру (Goma)»</b>.
+        </p>
+      </div>
+    </div>
+    <div id="tab-goma" style="display:none;">
+      <div style="background:#0d1b2a; padding:10px; border-radius:6px; margin-bottom:8px; border:1px solid #f5b041;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="color:#f5b041;">🪵 Функция Goma: <code>using: crafting woods 1</code></b><br>
+            <span id="cw-desc" style="font-size:12px; color:#ccc;">Не куплено (Уровень 0/10)</span>
+          </div>
+          <button id="btn-upgrade-cw" style="background:#27ae60; padding:8px 12px; font-size:12px;">💰 Купить за 50$</button>
+        </div>
+      </div>
+      <div style="background:#0d1b2a; padding:10px; border-radius:6px; margin-bottom:10px; border:1px solid #95a5a6;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b style="color:#bdc3c7;">🪨 Функция Goma: <code>using: crafting stone 1</code></b><br>
+            <span id="cs-desc" style="font-size:12px; color:#ccc;">Не куплено (Уровень 0/10)</span>
+          </div>
+          <button id="btn-upgrade-cs" style="background:#27ae60; padding:8px 12px; font-size:12px;">💰 Купить за 50$</button>
+        </div>
+      </div>
+      <p style="font-size:12px; color:#aaa; margin:0 0 6px 0;">Код Goma (обязательны поля <b>type, size, using, name</b>):</p>
+      <textarea id="goma-editor" style="height:120px;"></textarea>
+      <div style="margin-top:8px;">
+        <button id="btn-run-goma">▶ Применить код Goma</button>
+        <span id="goma-status" style="color:#2ecc71;">Готов</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="inv-modal" class="modal-bg">
+  <div class="bp-window" style="width:700px;">
+    <div class="bp-header">
+      <h2>🎒 ИНВЕНТАРЬ (Клавиша E или ESC)</h2>
+      <div>
+        <button id="btn-inv-tab-items" class="selected">📦 Все предметы</button>
+        <button id="btn-inv-tab-structs">🏛️ Структуры (кастом)</button>
+        <button id="btn-close-inv">✖ Закрыть</button>
+      </div>
+    </div>
+    <p id="inv-hint" style="font-size:12px; color:#aaa; margin:0;">Кликни по предмету, чтобы взять его в руку:</p>
+    <div id="full-inv-grid" class="inv-grid"></div>
+  </div>
+</div>
+
+<div id="space-modal" class="modal-bg">
+  <div class="bp-window" style="width:520px; text-align:center;">
+    <div class="bp-header">
+      <h2>🛸 КОСМИЧЕСКАЯ НАВИГАЦИЯ РАКЕТЫ</h2>
+      <button id="btn-close-space">✖</button>
+    </div>
+    <p style="font-size:13px; color:#f1c40f;">Выбери планету для перелёта (на каждой планете свои ресурсы):</p>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
+      <button onclick="travelPlanet('Ентерей')" style="padding:12px; font-size:14px;">
+        🟣 Планета Ентерей (Дерево, Камень, Бумага)
+      </button>
+      <button onclick="travelPlanet('Крион')" style="padding:12px; font-size:14px; background:#2980b9;">
+        ❄️ Планета Крион (Ледяные кристаллы, Камень)
+      </button>
+      <button onclick="travelPlanet('Вулкан')" style="padding:12px; font-size:14px; background:#c0392b;">
+        🔥 Планета Вулкан (Магма-слитки, Бумага)
+      </button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const sbUrlLib = 'https://' + 'esm.sh/@supabase/supabase-js@2';
+const { createClient } = await import(sbUrlLib);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x161126);
+scene.fog = new THREE.FogExp2(0x161126, 0.014);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xb8a9c9, 0.85));
+const dirLight = new THREE.DirectionalLight(0xfff0dd, 1.2);
+dirLight.position.set(20, 35, 20);
+scene.add(dirLight);
+
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x2d2147 });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), groundMat);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+scene.add(new THREE.GridHelper(140, 70, 0x48366e, 0x362854));
+
+const state = {
+  keys: {}, hand: 'axe', activeCustomIdx: -1, money: 0, tutorialStep: 1, planet: 'Ентерей',
+  inv: {
+    wood: 0, stone: 0, yellow: 25, paper: 0, part: 0, crystal: 0, magma: 0,
+    book: 0, workbench: 0, bigwb: 0, pad: 0, rocket: 0, customSale: 0
+  },
+  customCreations: new Array(), invTab: 'items',
+  resources: new Array(), buildings: new Array(), currentTool: 'wood',
+  bpOpen: false, invOpen: false, gridDim: 5, curY: 0,
+  cwLevel: 0, csLevel: 0, loadedCustomIdx: -1
+};
+
+const gomaConfig = {
+  type: 'Structure', size: new Array(2, 1, 2),
+  using: 'crafting size 10, 10', name: 'Workbench'
+};
+document.getElementById('goma-editor').value =
+  "type: Structure\nsize: 2, 1, 2\nusing: crafting size 10, 10\nname: Workbench";
+
+const playerGroup = new THREE.Group();
+const bodyMesh = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.5, 0.5, 1.4, 16),
+  new THREE.MeshStandardMaterial({ color: 0x3498db })
+);
+bodyMesh.position.y = 0.7;
+const headMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(0.45, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xecf0f1 })
+);
+headMesh.position.y = 1.65;
+playerGroup.add(bodyMesh, headMesh);
+scene.add(playerGroup);
+function spawnNatureItem(type, x, z) {
+  let obj;
+  if (type === 'tree') {
+    obj = new THREE.Group();
+    const t = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.35, 1.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a21 })
+    );
+    t.position.y = 0.8;
+    const c = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.3),
+      new THREE.MeshStandardMaterial({ color: 0x8e44ad })
+    );
+    c.position.y = 2.2;
+    obj.add(t, c);
+    obj.userData = { type: 'tree', hp: 3 };
+  } else if (type === 'rock') {
+    obj = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.9, 0),
+      new THREE.MeshStandardMaterial({ color: 0x7f8c8d, flatShading: true })
+    );
+    obj.position.y = 0.6;
+    obj.userData = { type: 'rock', hp: 3 };
+  } else if (type === 'paper') {
+    obj = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.12, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x333344 })
+    );
+    obj.position.y = 0.08;
+    obj.rotation.y = Math.random() * Math.PI;
+    obj.userData = { type: 'paper', hp: 1 };
+  } else if (type === 'crystal') {
+    obj = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.0),
+      new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x004466 })
+    );
+    obj.position.y = 0.8;
+    obj.userData = { type: 'crystal', hp: 2 };
+  } else if (type === 'magma') {
+    obj = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(1.0),
+      new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0x661100 })
+    );
+    obj.position.y = 0.7;
+    obj.userData = { type: 'magma', hp: 2 };
+  }
+  obj.position.x = x;
+  obj.position.z = z;
+  scene.add(obj);
+  state.resources.push(obj);
+}
+
+function populatePlanet(planetName) {
+  state.resources.forEach(r => scene.remove(r));
+  state.resources = new Array();
+  if (planetName === 'Ентерей') {
+    scene.background = new THREE.Color(0x161126);
+    groundMat.color.setHex(0x2d2147);
+    for (let i = 0; i < 18; i++) spawnNatureItem('tree', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    for (let i = 0; i < 14; i++) spawnNatureItem('rock', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    for (let i = 0; i < 20; i++) spawnNatureItem('paper', (Math.random() - 0.5) * 55, (Math.random() - 0.5) * 55);
+  } else if (planetName === 'Крион') {
+    scene.background = new THREE.Color(0x0b2239);
+    groundMat.color.setHex(0x1b4f72);
+    for (let i = 0; i < 18; i++) spawnNatureItem('crystal', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    for (let i = 0; i < 12; i++) spawnNatureItem('rock', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+  } else if (planetName === 'Вулкан') {
+    scene.background = new THREE.Color(0x2b0d0d);
+    groundMat.color.setHex(0x4a1818);
+    for (let i = 0; i < 18; i++) spawnNatureItem('magma', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    for (let i = 0; i < 12; i++) spawnNatureItem('paper', (Math.random() - 0.5) * 55, (Math.random() - 0.5) * 55);
+  }
+}
+
+setInterval(() => {
+  if (state.resources.length < 45) {
+    const rx = (Math.random() - 0.5) * 60;
+    const rz = (Math.random() - 0.5) * 60;
+    if (state.planet === 'Ентерей') {
+      const pool = new Array('tree', 'rock', 'paper');
+      spawnNatureItem(pool[Math.floor(Math.random() * 3)], rx, rz);
+    } else if (state.planet === 'Крион') spawnNatureItem('crystal', rx, rz);
+    else if (state.planet === 'Вулкан') spawnNatureItem('magma', rx, rz);
+  }
+}, 8000);
+
+window.travelPlanet = (pName) => {
+  state.planet = pName;
+  document.getElementById('planet-name').textContent = pName;
+  document.getElementById('space-modal').style.display = 'none';
+  populatePlanet(pName);
+  saveGame();
+};
+const matColors = {
+  wood: 0x8d5524, stone: 0x7f8c8d, yellow: 0xf1c40f,
+  paper: 0xffffff, part: 0xd35400, crystal: 0x00ffff, magma: 0xe74c3c
+};
+
+function buildVoxelStructure(voxels, bType, x, z, scaleFactor = 0.45) {
+  const group = new THREE.Group();
+  voxels.forEach(v => {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(scaleFactor, scaleFactor, scaleFactor),
+      new THREE.MeshStandardMaterial({ color: matColors[v.mat] || 0xcccccc })
+    );
+    mesh.position.set(v.x * scaleFactor, (v.y + 0.5) * scaleFactor, v.z * scaleFactor);
+    group.add(mesh);
+  });
+  group.position.set(x, 0, z);
+  group.userData = { type: bType, voxels: voxels, x: x, z: z };
+  scene.add(group);
+  state.buildings.push(group);
+}
+
+function buildSpacePad(x, z) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 4), new THREE.MeshStandardMaterial({ color: 0x566573 }));
+  base.position.y = 0.125;
+  const ym = new THREE.MeshStandardMaterial({ color: 0xf1c40f });
+  const b1 = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.3, 0.3), ym); b1.position.set(0, 0.15, 1.9);
+  const b2 = b1.clone(); b2.position.z = -1.9;
+  const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 4.1), ym); b3.position.set(1.9, 0.15, 0);
+  const b4 = b3.clone(); b4.position.x = -1.9;
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.32, 2.0), ym); p1.position.set(-0.4, 0.16, 0);
+  const p2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.32, 0.35), ym); p2.position.set(0.1, 0.16, -0.82);
+  const p3 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.32, 0.35), ym); p3.position.set(0.1, 0.16, 0);
+  const p4 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.32, 1.1), ym); p4.position.set(0.55, 0.16, -0.4);
+  g.add(base, b1, b2, b3, b4, p1, p2, p3, p4);
+  g.position.set(x, 0, z);
+  g.userData = { type: 'pad', x: x, z: z };
+  scene.add(g);
+  state.buildings.push(g);
+}
+
+const SAVE_KEY = 'enterey_3d_save_v2';
+
+function saveGame() {
+  const buildingsData = state.buildings.map(b => ({
+    type: b.userData.type,
+    x: b.position.x,
+    z: b.position.z,
+    code: b.userData.code || null,
+    voxels: b.userData.voxels || null
+  }));
+  const payload = {
+    money: state.money,
+    tutorialStep: state.tutorialStep,
+    planet: state.planet,
+    inv: state.inv,
+    customCreations: state.customCreations,
+    cwLevel: state.cwLevel,
+    csLevel: state.csLevel,
+    savedBlueprints: savedBlueprints,
+    buildings: buildingsData,
+    playerPos: { x: playerGroup.position.x, z: playerGroup.position.z }
+  };
+  localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+}
+
+document.getElementById('btn-save-now').onclick = () => {
+  saveGame();
+  alert('💾 Прогресс и все постройки сохранены!');
+};
+document.getElementById('btn-reset-save').onclick = () => {
+  if (confirm('Точно удалить сохранение и начать заново?')) {
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  }
+};
+setInterval(saveGame, 3000);
+const savedBlueprints = { workbench: null, bigwb: null, rocket: null };
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+
+window.addEventListener('click', (e) => {
+  if (state.bpOpen || state.invOpen || e.target.tagName !== 'CANVAS') return;
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+
+  const buildHits = raycaster.intersectObjects(state.buildings, true);
+  if (buildHits.length > 0) {
+    let obj = buildHits[0].object;
+    while (obj.parent && !obj.userData.type) obj = obj.parent;
+    const t = obj.userData.type;
+    if (t === 'workbench') { openBlueprint(10); return; }
+    if (t === 'bigwb') { openBlueprint(20); return; }
+    if (t === 'rocket') { document.getElementById('space-modal').style.display = 'flex'; return; }
+    if (t === 'pad') {
+      if (state.inv.customSale > 0) {
+        state.inv.customSale--; state.money += 50; updateUI(); saveGame();
+        alert('Продано с площадки [P]! +50$');
+      } else alert('Сделай изделие на продажу в 3D-чертеже!');
+      return;
+    }
+  }
+
+  if (state.hand === 'axe') {
+    const resHits = raycaster.intersectObjects(state.resources, true);
+    if (resHits.length > 0) {
+      let target = resHits[0].object;
+      while (target.parent && !target.userData.type) target = target.parent;
+      if (playerGroup.position.distanceTo(target.position) < 6.5) {
+        target.userData.hp--;
+        target.scale.multiplyScalar(0.92);
+        if (target.userData.hp <= 0) {
+          const rt = target.userData.type;
+          const invKey = rt === 'tree' ? 'wood' : (rt === 'rock' ? 'stone' : rt);
+          state.inv[invKey] = (state.inv[invKey] || 0) + 1;
+          scene.remove(target);
+          state.resources = state.resources.filter(r => r !== target);
+          checkTutorial();
+        }
+        updateUI();
+      }
+      return;
+    }
+  }
+
+  const groundHits = raycaster.intersectObject(ground);
+  if (groundHits.length > 0) {
+    const pt = groundHits[0].point;
+    if (state.hand === 'workbench' && state.inv.workbench > 0) {
+      state.inv.workbench--;
+      buildVoxelStructure(savedBlueprints.workbench || defaultWbVoxels, 'workbench', pt.x, pt.z, 0.45);
+      updateUI(); saveGame();
+    } else if (state.hand === 'bigwb' && state.inv.bigwb > 0) {
+      state.inv.bigwb--;
+      buildVoxelStructure(savedBlueprints.bigwb || defaultBigWbVoxels, 'bigwb', pt.x, pt.z, 0.35);
+      updateUI(); saveGame();
+    } else if (state.hand === 'rocket' && state.inv.rocket > 0) {
+      state.inv.rocket--;
+      buildVoxelStructure(savedBlueprints.rocket || defaultRocketVoxels, 'rocket', pt.x, pt.z, 0.45);
+      updateUI(); saveGame();
+    } else if (state.hand === 'pad' && state.inv.pad > 0) {
+      state.inv.pad--;
+      buildSpacePad(pt.x, pt.z);
+      updateUI(); saveGame();
+    } else if (state.hand === 'customItem' && state.activeCustomIdx >= 0) {
+      const item = state.customCreations[state.activeCustomIdx];
+      if (item && item.count > 0) {
+        item.count--;
+        buildVoxelStructure(item.voxels, 'customStruct', pt.x, pt.z, 0.45);
+        const lastStruct = state.buildings[state.buildings.length - 1];
+        lastStruct.userData.code = item.code;
+        updateUI(); saveGame();
+      }
+    }
+  }
+});
+const wbMiniPattern = new Array(0,0,0,0,0, 0,0,0,0,0, 1,1,1,1,1, 1,0,0,0,1, 1,0,0,0,1);
+const miniGrid = document.getElementById('mini-wb-grid');
+wbMiniPattern.forEach(v => {
+  const d = document.createElement('div');
+  d.className = v === 1 ? 'm-1' : 'm-0';
+  miniGrid.appendChild(d);
+});
+
+const defaultWbVoxels = new Array(
+  {x:-2,y:0,z:0,mat:'wood'},{x:-1,y:0,z:0,mat:'wood'},{x:0,y:0,z:0,mat:'wood'},
+  {x:1,y:0,z:0,mat:'wood'},{x:2,y:0,z:0,mat:'wood'},
+  {x:-2,y:0,z:1,mat:'wood'},{x:2,y:0,z:1,mat:'wood'},
+  {x:-2,y:0,z:2,mat:'wood'},{x:2,y:0,z:2,mat:'wood'}
+);
+const defaultBigWbVoxels = new Array(
+  {x:0,y:0,z:0,mat:'stone'},{x:1,y:0,z:1,mat:'stone'}
+);
+const defaultRocketVoxels = new Array(
+  {x:0,y:0,z:0,mat:'stone'},{x:0,y:1,z:0,mat:'yellow'},{x:0,y:2,z:0,mat:'magma'}
+);
+
+const bpBox = document.getElementById('bp-3d-box');
+const bpScene = new THREE.Scene();
+bpScene.background = new THREE.Color(0x161922);
+const bpCamera = new THREE.PerspectiveCamera(45, 360 / 340, 0.1, 100);
+const bpRenderer = new THREE.WebGLRenderer({ antialias: true });
+bpRenderer.setSize(360, 340);
+bpBox.appendChild(bpRenderer.domElement);
+
+bpScene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const bpDir = new THREE.DirectionalLight(0xfff5e0, 1.2);
+bpDir.position.set(10, 18, 12);
+bpScene.add(bpDir);
+
+const bpPivot = new THREE.Group();
+bpScene.add(bpPivot);
+
+const axesHelper = new THREE.AxesHelper(3.5);
+axesHelper.position.set(-2.6, 0.05, -2.6);
+bpPivot.add(axesHelper);
+
+const ghostMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshBasicMaterial({ color: 0x00ff88, wireframe: true })
+);
+ghostMesh.visible = false;
+bpPivot.add(ghostMesh);
+
+let bpTiles = new Array();
+let bpVoxelMap = {};
+let bpCamYaw = 0.6;
+let bpCamPitch = 0.75;
+let bpCamDist = 11;
+
+function updateBpCamera() {
+  bpCamera.position.x = bpCamDist * Math.sin(bpCamYaw) * Math.cos(bpCamPitch);
+  bpCamera.position.y = bpCamDist * Math.sin(bpCamPitch);
+  bpCamera.position.z = bpCamDist * Math.cos(bpCamYaw) * Math.cos(bpCamPitch);
+  bpCamera.lookAt(0, 1.0, 0);
+}
+
+let isDraggingBp = false;
+let prevMouse = { x: 0, y: 0 };
+
+bpRenderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+bpRenderer.domElement.addEventListener('mousedown', e => {
+  if (e.button === 2 || e.button === 1) {
+    isDraggingBp = true;
+    prevMouse = { x: e.clientX, y: e.clientY };
+  }
+});
+window.addEventListener('mouseup', () => { isDraggingBp = false; });
+window.addEventListener('mousemove', e => {
+  if (!isDraggingBp || !state.bpOpen) return;
+  const dx = e.clientX - prevMouse.x;
+  const dy = e.clientY - prevMouse.y;
+  bpCamYaw -= dx * 0.012;
+  bpCamPitch = Math.max(0.15, Math.min(1.45, bpCamPitch + dy * 0.012));
+  prevMouse = { x: e.clientX, y: e.clientY };
+  updateBpCamera();
+});
+bpRenderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  bpCamDist = Math.max(4, Math.min(28, bpCamDist + e.deltaY * 0.01));
+  updateBpCamera();
+});
+function rebuildBpGrid(dim) {
+  state.gridDim = dim;
+  state.curY = 0;
+  document.getElementById('bp-y-label').textContent = 'Y: 0';
+  document.getElementById('bp-title').textContent =
+    '📐 BLENDER-ЧЕРТЁЖ ' + dim + '×' + dim + '×' + dim + ' (ПКМ: вращать, Колесо: зум)';
+
+  while (bpPivot.children.length > 0) bpPivot.remove(bpPivot.children[0]);
+  bpPivot.add(axesHelper, ghostMesh);
+  bpTiles = new Array();
+  bpVoxelMap = {};
+
+  const step = dim === 20 ? 0.52 : (dim === 10 ? 0.95 : 1.4);
+  const half = dim / 2;
+  bpCamDist = dim === 5 ? 10.5 : (dim === 10 ? 15 : 18);
+  updateBpCamera();
+
+  const gridLines = new THREE.GridHelper(dim * step, dim, 0x415a77, 0x263345);
+  gridLines.position.y = 0.01;
+  bpPivot.add(gridLines);
+
+  for (let gx = 0; gx < dim; gx++) {
+    for (let gz = 0; gz < dim; gz++) {
+      const cx = gx - half + 0.5;
+      const cz = gz - half + 0.5;
+      const tile = new THREE.Mesh(
+        new THREE.BoxGeometry(step * 0.98, 0.04, step * 0.98),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      tile.position.set(cx * step, 0, cz * step);
+      tile.userData = { gx: gx - Math.floor(half), gz: gz - Math.floor(half) };
+      bpPivot.add(tile);
+      bpTiles.push(tile);
+    }
+  }
+}
+
+function setBpVoxelXYZ(x, y, z, mat) {
+  const key = x + ',' + y + ',' + z;
+  if (bpVoxelMap[key]) {
+    bpPivot.remove(bpVoxelMap[key].mesh);
+    delete bpVoxelMap[key];
+  }
+  if (!mat) return;
+  const step = state.gridDim === 20 ? 0.52 : (state.gridDim === 10 ? 0.95 : 1.4);
+  const offset = state.gridDim % 2 === 0 ? 0.5 : 0;
+
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(step * 0.96, step * 0.96, step * 0.96),
+    new THREE.MeshStandardMaterial({ color: matColors[mat], roughness: 0.45 })
+  );
+  const edges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(step * 0.97, step * 0.97, step * 0.97)),
+    new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+  );
+  edges.raycast = () => {};
+  mesh.add(edges);
+
+  mesh.position.set((x + offset) * step, (y + 0.5) * step + 0.02, (z + offset) * step);
+  mesh.userData = { vx: x, vy: y, vz: z, mat: mat };
+  bpPivot.add(mesh);
+  bpVoxelMap[key] = { x, y, z, mat, mesh };
+}
+
+rebuildBpGrid(5);
+
+const bpRay = new THREE.Raycaster();
+const bpMouse = new THREE.Vector2();
+
+function getBpTargetCoord(e) {
+  const rect = bpRenderer.domElement.getBoundingClientRect();
+  bpMouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  bpMouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  bpRay.setFromCamera(bpMouse, bpCamera);
+
+  const meshes = Object.values(bpVoxelMap).map(v => v.mesh);
+  const hitVoxels = bpRay.intersectObjects(meshes, false);
+  if (hitVoxels.length > 0) {
+    const hit = hitVoxels[0];
+    const u = hit.object.userData;
+    const n = hit.face.normal;
+    return {
+      hitVoxel: u,
+      placeX: u.vx + Math.round(n.x),
+      placeY: u.vy + Math.round(n.y),
+      placeZ: u.vz + Math.round(n.z)
+    };
+  }
+
+  const hitTiles = bpRay.intersectObjects(bpTiles, false);
+  if (hitTiles.length > 0) {
+    const t = hitTiles[0].object.userData;
+    return { hitVoxel: null, placeX: t.gx, placeY: state.curY, placeZ: t.gz };
+  }
+  return null;
+}
+
+bpRenderer.domElement.addEventListener('mousemove', (e) => {
+  if (isDraggingBp) { ghostMesh.visible = false; return; }
+  const res = getBpTargetCoord(e);
+  if (!res) { ghostMesh.visible = false; return; }
+
+  const step = state.gridDim === 20 ? 0.52 : (state.gridDim === 10 ? 0.95 : 1.4);
+  const offset = state.gridDim % 2 === 0 ? 0.5 : 0;
+  ghostMesh.scale.set(step, step, step);
+
+  if (state.currentTool === 'cut' && res.hitVoxel) {
+    ghostMesh.material.color.setHex(0xff4444);
+    ghostMesh.position.set((res.hitVoxel.vx + offset) * step, (res.hitVoxel.vy + 0.5) * step + 0.02, (res.hitVoxel.vz + offset) * step);
+    ghostMesh.visible = true;
+  } else if (state.currentTool === 'yellow' && res.hitVoxel) {
+    ghostMesh.material.color.setHex(0xf1c40f);
+    ghostMesh.position.set((res.hitVoxel.vx + offset) * step, (res.hitVoxel.vy + 0.5) * step + 0.02, (res.hitVoxel.vz + offset) * step);
+    ghostMesh.visible = true;
+  } else if (state.currentTool !== 'cut') {
+    ghostMesh.material.color.setHex(0x00ff88);
+    ghostMesh.position.set((res.placeX + offset) * step, (res.placeY + 0.5) * step + 0.02, (res.placeZ + offset) * step);
+    ghostMesh.visible = true;
+  } else {
+    ghostMesh.visible = false;
+  }
+});
+
+bpRenderer.domElement.addEventListener('click', (e) => {
+  const res = getBpTargetCoord(e);
+  if (!res) return;
+  const tool = state.currentTool;
+
+  if (tool === 'cut' && res.hitVoxel) {
+    const u = res.hitVoxel;
+    state.inv[u.mat] = (state.inv[u.mat] || 0) + 1;
+    setBpVoxelXYZ(u.vx, u.vy, u.vz, null);
+    ghostMesh.visible = false;
+    document.getElementById('cut-toast').textContent = '✂️ Вырезано: +1 (' + u.mat + ')';
+    updateBlueprintPreview(); updateUI();
+    return;
+  }
+
+  if (tool === 'yellow' && res.hitVoxel && res.hitVoxel.mat !== 'yellow' && state.inv.yellow >= 1) {
+    const u = res.hitVoxel;
+    state.inv.yellow -= 1;
+    setBpVoxelXYZ(u.vx, u.vy, u.vz, 'yellow');
+    updateBlueprintPreview(); updateUI();
+    return;
+  }
+
+  if ((state.inv[tool] || 0) >= 1 && tool !== 'cut') {
+    const half = Math.floor(state.gridDim / 2);
+    const minC = -half;
+    const maxC = state.gridDim % 2 === 0 ? half - 1 : half;
+    if (res.placeX < minC || res.placeX > maxC || res.placeZ < minC || res.placeZ > maxC || res.placeY < 0 || res.placeY >= state.gridDim) return;
+
+    const key = res.placeX + ',' + res.placeY + ',' + res.placeZ;
+    if (!bpVoxelMap[key]) {
+      state.inv[tool] -= 1;
+      setBpVoxelXYZ(res.placeX, res.placeY, res.placeZ, tool);
+      updateBlueprintPreview(); updateUI();
+    }
+  }
+});
+
+document.getElementById('bp-rot-l').onclick = () => { bpCamYaw -= 0.45; updateBpCamera(); };
+document.getElementById('bp-rot-r').onclick = () => { bpCamYaw += 0.45; updateBpCamera(); };
+document.getElementById('bp-y-up').onclick = () => { if (state.curY < state.gridDim - 1) state.curY++; document.getElementById('bp-y-label').textContent = 'Y: ' + state.curY; };
+document.getElementById('bp-y-down').onclick = () => { if (state.curY > 0) state.curY--; document.getElementById('bp-y-label').textContent = 'Y: ' + state.curY; };
+
+document.getElementById('bp-fill-stone').onclick = () => {
+  const needed = bpTiles.length;
+  if (state.inv.stone < needed) return alert('Нужно ' + needed + ' камня чтобы заполнить весь слой Y=0!');
+  state.inv.stone -= needed;
+  bpTiles.forEach(t => setBpVoxelXYZ(t.userData.gx, 0, t.userData.gz, 'stone'));
+  updateBlueprintPreview(); updateUI();
+};
+
+document.getElementById('btn-craft-part').onclick = () => {
+  const list = Object.values(bpVoxelMap);
+  if (list.length === 0) return alert('Выложи дерево или камень на 3D-чертёж, чтобы сделать Изделия (доски)!');
+  state.inv.part += list.length;
+  list.forEach(v => setBpVoxelXYZ(v.x, v.y, v.z, null));
+  alert('🪚 Сделано Изделий (досок): +' + list.length);
+  updateBlueprintPreview(); updateUI();
+};
+function normalizeVoxels(arr) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  arr.forEach(v => {
+    const x = v.vx !== undefined ? v.vx : v.x;
+    const y = v.vy !== undefined ? v.vy : v.y;
+    const z = v.vz !== undefined ? v.vz : v.z;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+  });
+  return arr
+    .map(v => {
+      const x = (v.vx !== undefined ? v.vx : v.x) - minX;
+      const y = (v.vy !== undefined ? v.vy : v.y) - minY;
+      const z = (v.vz !== undefined ? v.vz : v.z) - minZ;
+      return x + ',' + y + ',' + z + ':' + v.mat;
+    })
+    .sort()
+    .join('|');
+}
+
+function findMatchingCustomIndex() {
+  const list = Object.values(bpVoxelMap);
+  if (list.length === 0) return -1;
+  const currentSignature = normalizeVoxels(list);
+
+  for (let idx = 0; idx < state.customCreations.length; idx++) {
+    const c = state.customCreations[idx];
+    if (c.voxels.length !== list.length) continue;
+    if (normalizeVoxels(c.voxels) === currentSignature) return idx;
+  }
+  return -1;
+}
+
+function checkRecipeType() {
+  const list = Object.values(bpVoxelMap);
+  if (list.length === 0) return 'empty';
+
+  if (state.loadedCustomIdx !== -1 && state.customCreations[state.loadedCustomIdx]) {
+    return 'customTemplate:' + state.loadedCustomIdx;
+  }
+  const customIdx = findMatchingCustomIndex();
+  if (customIdx !== -1) return 'customTemplate:' + customIdx;
+
+  if (state.gridDim >= 10 && list.length === 2 && list.every(v => v.mat === 'stone')) {
+    if (list[0].y === list[1].y && Math.abs(list[0].x - list[1].x) === 1 && Math.abs(list[0].z - list[1].z) === 1) {
+      return 'bigwb';
+    }
+  }
+  if (state.gridDim === 20 && list.length >= 5) return 'rocket';
+  if (list.length === 3 && list.every(v => v.mat === 'paper')) return 'book';
+
+  const woods = list.filter(v => v.mat === 'wood');
+  if (woods.length === 9 && list.length === 9) return 'workbench';
+
+  const yellows = list.filter(v => v.mat === 'yellow').length;
+  const stones = list.filter(v => v.mat === 'stone').length;
+  if (yellows >= 12 && stones >= 2) return 'pad';
+
+  return 'customSale';
+}
+
+function updateBlueprintPreview() {
+  const r = checkRecipeType();
+  const p = document.getElementById('recipe-preview');
+  if (r === 'empty') p.textContent = 'Рецепт: Пусто';
+  else if (r.startsWith('customTemplate:')) {
+    const idx = parseInt(r.split(':')[1], 10);
+    p.textContent = 'Рецепт: ✨ ' + state.customCreations[idx].name + ' (Кастом-шаблон)';
+  } else if (r === 'workbench') p.textContent = 'Рецепт: 🛠️ ' + gomaConfig.name + ' (точная 3D-копия)';
+  else if (r === 'bigwb') p.textContent = 'Рецепт: 🏭 Большой верстак 20×20×20';
+  else if (r === 'rocket') p.textContent = 'Рецепт: 🛸 Космическая Ракета (требует 50$)';
+  else if (r === 'book') p.textContent = 'Рецепт: 📖 Справочник предметов';
+  else if (r === 'pad') p.textContent = 'Рецепт: 🚀 Космическая площадка [P]';
+  else p.textContent = 'Рецепт: 📦 Изделие на продажу (50$)';
+}
+
+function openBlueprint(dim = 5) {
+  if (state.gridDim !== dim) rebuildBpGrid(dim);
+  state.bpOpen = true;
+  document.getElementById('blueprint-modal').style.display = 'flex';
+  updateBlueprintPreview();
+}
+
+document.getElementById('btn-craft').onclick = () => {
+  const r = checkRecipeType();
+  if (r === 'empty') return;
+  const voxelsCopy = Object.values(bpVoxelMap).map(v => ({ x: v.x, y: v.y, z: v.z, mat: v.mat }));
+
+  if (r.startsWith('customTemplate:')) {
+    const idx = parseInt(r.split(':')[1], 10);
+    state.customCreations[idx].count++;
+    alert('✨ Создана кастомная структура: ' + state.customCreations[idx].name + '! Ищи в Инвентаре (E) -> Структуры.');
+  } else if (r === 'workbench') {
+    state.inv.workbench++;
+    savedBlueprints.workbench = voxelsCopy;
+    if (state.tutorialStep === 2) state.tutorialStep = 3;
+    alert('🛠️ Верстак создан! Он будет выглядеть в 3D точно так, как ты его скрафтил.');
+  } else if (r === 'bigwb') {
+    state.inv.bigwb++;
+    savedBlueprints.bigwb = voxelsCopy;
+    alert('🏭 Большой верстак (20×20×20) создан! Поставь его на землю, чтобы строить Ракету.');
+  } else if (r === 'rocket') {
+    if (state.money < 50) return alert('Для создания Ракеты нужно минимум 50$! Продай изделия на площадке [P].');
+    state.money -= 50;
+    state.inv.rocket++;
+    savedBlueprints.rocket = voxelsCopy;
+    alert('🛸 Ракета создана! Поставь её на планету и кликни по ней для перелёта.');
+  } else if (r === 'book') {
+    state.inv.book++;
+    alert('📖 Справочник создан! Открой вкладку «📖 Справочник».');
+  } else if (r === 'pad') {
+    state.inv.pad++;
+    alert('🚀 Космическая площадка [P] создана!');
+  } else {
+    state.inv.customSale++;
+    alert('📦 Изделие создано!');
+  }
+  state.loadedCustomIdx = -1;
+  Object.values(bpVoxelMap).forEach(v => setBpVoxelXYZ(v.x, v.y, v.z, null));
+  updateBlueprintPreview(); checkTutorial(); updateUI(); saveGame();
+};
+
+document.getElementById('btn-clear').onclick = () => {
+  state.loadedCustomIdx = -1;
+  Object.values(bpVoxelMap).forEach(v => {
+    state.inv[v.mat] = (state.inv[v.mat] || 0) + 1;
+    setBpVoxelXYZ(v.x, v.y, v.z, null);
+  });
+  updateBlueprintPreview(); updateUI();
+};
+const catalogItems = new Array(
+  {
+    name: 'Workbench (Верстак)',
+    code: 'type: Structure | size: 2, 1, 2 | using: crafting size 10, 10',
+    voxels: defaultWbVoxels
+  },
+  {
+    name: 'Большой верстак 20×20×20',
+    code: 'type: Structure | size: 20, 20, 20 | using: rocket crafting',
+    voxels: defaultBigWbVoxels
+  }
+);
+
+document.getElementById('btn-save-3d-custom').onclick = () => {
+  const voxelsCopy = Object.values(bpVoxelMap).map(v => ({ x: v.x, y: v.y, z: v.z, mat: v.mat }));
+  if (voxelsCopy.length === 0) return alert('Сначала построй 3D-форму предмета/структуры на чертеже!');
+  const raw = document.getElementById('goma-editor').value;
+  const parsed = {};
+  raw.split('\n').forEach(line => {
+    const idx = line.indexOf(':');
+    if (idx !== -1) parsed[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  });
+  if (!parsed.type || !parsed.size || !parsed.using || !parsed.name) {
+    document.getElementById('btn-tab-goma').click();
+    return alert('Укажи во вкладке «Код Goma» все 4 поля: type, size, using, name!');
+  }
+  const newItem = {
+    name: parsed.name + ' [' + parsed.type + ']',
+    code: 'type: ' + parsed.type + ' | size: ' + parsed.size + ' | using: ' + parsed.using,
+    voxels: voxelsCopy,
+    count: 1
+  };
+  catalogItems.push(newItem);
+  state.customCreations.push(newItem);
+  state.loadedCustomIdx = -1;
+  Object.values(bpVoxelMap).forEach(v => setBpVoxelXYZ(v.x, v.y, v.z, null));
+  updateBlueprintPreview(); updateUI(); saveGame();
+  alert('✅ Своя структура "' + parsed.name + '" создана! Ищи её в Инвентаре (E) -> кнопка «🏛️ Структуры»!');
+};
+
+function renderBook() {
+  const locked = state.inv.book <= 0;
+  document.getElementById('book-lock-msg').style.display = locked ? 'block' : 'none';
+  document.getElementById('book-content').style.display = locked ? 'none' : 'block';
+  if (locked) return;
+  const list = document.getElementById('book-presets');
+  list.innerHTML = '';
+  catalogItems.forEach(item => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#0d1b2a; padding:6px 10px; margin-bottom:5px; border-radius:4px;';
+    row.innerHTML = '<div><b>' + item.name + '</b><br><span style="font-size:11px; color:#aaa;">' + item.code + '</span></div>';
+    const btn = document.createElement('button');
+    btn.style.background = '#2b4c7e';
+    btn.textContent = '📐 Авто-шаблон';
+    btn.onclick = () => {
+      document.getElementById('btn-clear').click();
+      state.loadedCustomIdx = state.customCreations.indexOf(item);
+      item.voxels.forEach(v => {
+        if ((state.inv[v.mat] || 0) >= 1) {
+          state.inv[v.mat]--;
+          setBpVoxelXYZ(v.x, v.y, v.z, v.mat);
+        }
+      });
+      document.getElementById('btn-tab-draw').click();
+      updateBlueprintPreview(); updateUI();
+    };
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+function renderFullInventoryGrid() {
+  const grid = document.getElementById('full-inv-grid');
+  const hint = document.getElementById('inv-hint');
+  grid.innerHTML = '';
+
+  if (state.invTab === 'structs') {
+    hint.textContent = 'Все твои кастомные 3D-структуры и постройки (кликни, чтобы поставить на планету):';
+    const baseStructs = new Array(
+      { label: '🛠️ Верстак 10×10×10', count: state.inv.workbench, hand: 'workbench' },
+      { label: '🏭 Бол.Верстак 20×20×20', count: state.inv.bigwb, hand: 'bigwb' },
+      { label: '🚀 Площадка [P]', count: state.inv.pad, hand: 'pad' },
+      { label: '🛸 Ракета', count: state.inv.rocket, hand: 'rocket' }
+    );
+    baseStructs.forEach(s => {
+      const card = document.createElement('div');
+      card.className = 'inv-card';
+      card.innerHTML = '<b>' + s.label + '</b><br><span style="color:#2ecc71;">' + s.count + ' шт.</span>';
+      card.onclick = () => { state.hand = s.hand; state.activeCustomIdx = -1; toggleFullInventory(); };
+      grid.appendChild(card);
+    });
+    state.customCreations.forEach((c, idx) => {
+      const card = document.createElement('div');
+      card.className = 'inv-card';
+      card.style.borderColor = '#9b59b6';
+      card.innerHTML = '<b>✨ ' + c.name + '</b><br><span style="color:#f1c40f;">' + c.count + ' шт. (Поставить 3D)</span>';
+      card.onclick = () => { state.hand = 'customItem'; state.activeCustomIdx = idx; toggleFullInventory(); };
+      grid.appendChild(card);
+    });
+    return;
+  }
+
+  hint.textContent = 'Ресурсы, доски (Изделия) и инструменты:';
+  const allEntries = new Array(
+    { label: '🪓 Топор', count: 1, hand: 'axe' },
+    { label: '🪵 Дерево', count: state.inv.wood, hand: 'wood' },
+    { label: '🪨 Камень', count: state.inv.stone, hand: 'stone' },
+    { label: '🟡 Жёлтая краска', count: state.inv.yellow, hand: 'yellow' },
+    { label: '📄 Бумага', count: state.inv.paper, hand: 'paper' },
+    { label: '🪚 Изделия (доски)', count: state.inv.part, hand: 'part' },
+    { label: '❄️ Лед. кристалл', count: state.inv.crystal, hand: 'crystal' },
+    { label: '🔥 Магма-слиток', count: state.inv.magma, hand: 'magma' },
+    { label: '📖 Справочник', count: state.inv.book, hand: 'axe' },
+    { label: '📦 Изделия на продажу', count: state.inv.customSale, hand: 'axe' }
+  );
+  allEntries.forEach(e => {
+    const card = document.createElement('div');
+    card.className = 'inv-card';
+    card.innerHTML = '<b>' + e.label + '</b><br><span style="color:#2ecc71;">' + e.count + ' шт.</span>';
+    card.onclick = () => { state.hand = e.hand; state.activeCustomIdx = -1; toggleFullInventory(); };
+    grid.appendChild(card);
+  });
+}
+
+function toggleFullInventory() {
+  state.invOpen = !state.invOpen;
+  document.getElementById('inv-modal').style.display = state.invOpen ? 'flex' : 'none';
+  if (state.invOpen) renderFullInventoryGrid();
+}
+document.getElementById('btn-inv-tab-items').onclick = () => {
+  state.invTab = 'items';
+  document.getElementById('btn-inv-tab-items').classList.add('selected');
+  document.getElementById('btn-inv-tab-structs').classList.remove('selected');
+  renderFullInventoryGrid();
+};
+document.getElementById('btn-inv-tab-structs').onclick = () => {
+  state.invTab = 'structs';
+  document.getElementById('btn-inv-tab-structs').classList.add('selected');
+  document.getElementById('btn-inv-tab-items').classList.remove('selected');
+  renderFullInventoryGrid();
+};
+
+document.getElementById('btn-close-inv').onclick = toggleFullInventory;
+document.getElementById('btn-close-space').onclick = () => { document.getElementById('space-modal').style.display = 'none'; };
+
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+  state.currentTool = b.dataset.tool;
+  document.querySelectorAll('[data-tool]').forEach(x => x.classList.remove('selected'));
+  b.classList.add('selected');
+});
+document.querySelectorAll('.slot').forEach(s => s.onclick = () => {
+  state.hand = s.dataset.item;
+  state.activeCustomIdx = -1;
+  document.querySelectorAll('.slot').forEach(x => x.classList.remove('active'));
+  s.classList.add('active');
+});
+
+document.getElementById('btn-tab-draw').onclick = () => {
+  document.getElementById('tab-draw').style.display = 'flex';
+  document.getElementById('tab-book').style.display = 'none';
+  document.getElementById('tab-goma').style.display = 'none';
+};
+document.getElementById('btn-tab-book').onclick = () => {
+  document.getElementById('tab-draw').style.display = 'none';
+  document.getElementById('tab-book').style.display = 'block';
+  document.getElementById('tab-goma').style.display = 'none';
+  renderBook();
+};
+document.getElementById('btn-tab-goma').onclick = () => {
+  document.getElementById('tab-draw').style.display = 'none';
+  document.getElementById('tab-book').style.display = 'none';
+  document.getElementById('tab-goma').style.display = 'block';
+};
+
+document.getElementById('btn-run-goma').onclick = () => {
+  const lines = document.getElementById('goma-editor').value.split('\n');
+  lines.forEach(line => {
+    const [key, val] = line.split(':').map(s => s && s.trim());
+    if (key === 'type') gomaConfig.type = val;
+    if (key === 'name') gomaConfig.name = val;
+    if (key === 'using') gomaConfig.using = val;
+    if (key === 'size' && val) {
+      const nums = val.split(',').map(n => parseFloat(n.trim()));
+      if (nums.length === 3 && nums.every(n => !isNaN(n))) gomaConfig.size = nums;
+    }
+  });
+  document.getElementById('goma-status').textContent = '✅ Goma обновлён: ' + gomaConfig.name;
+  updateBlueprintPreview();
+};
+const cwPrices = new Array(50, 100, 125, 150, 175, 200, 225, 250, 275, 300);
+let cwWoodTimer = null;
+let csStoneTimer = null;
+
+function spawnFallingWood(x, z, amount) {
+  const drop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.22, 1.1, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8d5524, emissive: 0x331a00 })
+  );
+  drop.rotation.z = Math.PI / 2;
+  drop.position.set(x + (Math.random() - 0.5) * 2.5, 4.5, z + (Math.random() - 0.5) * 2.5);
+  scene.add(drop);
+
+  let vy = 0;
+  const fallAnim = setInterval(() => {
+    vy += 0.03;
+    drop.position.y -= vy;
+    drop.rotation.y += 0.1;
+    if (drop.position.y <= 0.25) {
+      clearInterval(fallAnim);
+      setTimeout(() => { scene.remove(drop); state.inv.wood += amount; updateUI(); }, 450);
+    }
+  }, 20);
+}
+
+function spawnFallingStone(x, z, amount) {
+  const drop = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(0.45, 0),
+    new THREE.MeshStandardMaterial({ color: 0x7f8c8d, emissive: 0x222222, flatShading: true })
+  );
+  drop.position.set(x + (Math.random() - 0.5) * 2.5, 4.5, z + (Math.random() - 0.5) * 2.5);
+  scene.add(drop);
+
+  let vy = 0;
+  const fallAnim = setInterval(() => {
+    vy += 0.03;
+    drop.position.y -= vy;
+    drop.rotation.x += 0.1;
+    drop.rotation.y += 0.1;
+    if (drop.position.y <= 0.3) {
+      clearInterval(fallAnim);
+      setTimeout(() => { scene.remove(drop); state.inv.stone += amount; updateUI(); }, 450);
+    }
+  }, 20);
+}
+
+function startCwTimers() {
+  if (cwWoodTimer) clearInterval(cwWoodTimer);
+  const lvl = state.cwLevel;
+  if (lvl <= 0) return;
+  const woodSec = lvl === 1 ? 4 : (lvl === 2 ? 3 : (lvl === 3 ? 2 : (lvl <= 9 ? 1 : 2)));
+  const woodAmount = lvl === 10 ? 5 : 1;
+
+  cwWoodTimer = setInterval(() => {
+    const gens = state.buildings.filter(
+      b => b.userData.type === 'customStruct' && b.userData.code && b.userData.code.includes('crafting woods')
+    );
+    gens.forEach(gen => spawnFallingWood(gen.userData.x, gen.userData.z, woodAmount));
+  }, woodSec * 1000);
+}
+
+function startCsTimers() {
+  if (csStoneTimer) clearInterval(csStoneTimer);
+  const lvl = state.csLevel;
+  if (lvl <= 0) return;
+  const stoneSec = lvl === 1 ? 4 : (lvl === 2 ? 3 : (lvl === 3 ? 2 : (lvl <= 9 ? 1 : 2)));
+  const stoneAmount = lvl === 10 ? 5 : 1;
+
+  csStoneTimer = setInterval(() => {
+    const gens = state.buildings.filter(
+      b => b.userData.type === 'customStruct' && b.userData.code && b.userData.code.includes('crafting stone')
+    );
+    gens.forEach(gen => spawnFallingStone(gen.userData.x, gen.userData.z, stoneAmount));
+  }, stoneSec * 1000);
+}
+
+function updateCwUI() {
+  const lvl = state.cwLevel;
+  const btn = document.getElementById('btn-upgrade-cw');
+  const desc = document.getElementById('cw-desc');
+  if (lvl === 0) {
+    desc.textContent = 'Не куплено (Уровень 0/10) — даёт +1 дерево каждые 4 сек от структуры';
+    btn.textContent = '💰 Купить за 50$';
+  } else if (lvl < 10) {
+    const s = lvl === 1 ? 4 : (lvl === 2 ? 3 : (lvl === 3 ? 2 : 1));
+    desc.textContent = 'Уровень ' + lvl + '/10: +1 дерево каждые ' + s + ' сек';
+    btn.textContent = '⬆ Улучшить до ' + (lvl + 1) + ' ур. (' + cwPrices[lvl] + '$)';
+  } else {
+    desc.textContent = 'Уровень 10/10 (МАКС): +5 дерева каждые 2 сек от структуры!';
+    btn.textContent = '✅ МАКС'; btn.style.background = '#7f8c8d';
+  }
+}
+
+function updateCsUI() {
+  const lvl = state.csLevel;
+  const btn = document.getElementById('btn-upgrade-cs');
+  const desc = document.getElementById('cs-desc');
+  if (lvl === 0) {
+    desc.textContent = 'Не куплено (Уровень 0/10) — даёт +1 камень каждые 4 сек от структуры';
+    btn.textContent = '💰 Купить за 50$';
+  } else if (lvl < 10) {
+    const s = lvl === 1 ? 4 : (lvl === 2 ? 3 : (lvl === 3 ? 2 : 1));
+    desc.textContent = 'Уровень ' + lvl + '/10: +1 камень каждые ' + s + ' сек';
+    btn.textContent = '⬆ Улучшить до ' + (lvl + 1) + ' ур. (' + cwPrices[lvl] + '$)';
+  } else {
+    desc.textContent = 'Уровень 10/10 (МАКС): +5 камня каждые 2 сек от структуры!';
+    btn.textContent = '✅ МАКС'; btn.style.background = '#7f8c8d';
+  }
+}
+
+document.getElementById('btn-upgrade-cw').onclick = () => {
+  if (state.cwLevel >= 10) return;
+  const cost = cwPrices[state.cwLevel];
+  if (state.money < cost) return alert('Нужно ' + cost + '$! Продай изделия на площадке [P].');
+  state.money -= cost; state.cwLevel++;
+  const editor = document.getElementById('goma-editor');
+  editor.value = editor.value.replace(/using:.*/i, 'using: crafting woods 1');
+  startCwTimers(); updateCwUI(); updateUI(); saveGame();
+};
+
+document.getElementById('btn-upgrade-cs').onclick = () => {
+  if (state.csLevel >= 10) return;
+  const cost = cwPrices[state.csLevel];
+  if (state.money < cost) return alert('Нужно ' + cost + '$! Продай изделия на площадке [P].');
+  state.money -= cost; state.csLevel++;
+  const editor = document.getElementById('goma-editor');
+  editor.value = editor.value.replace(/using:.*/i, 'using: crafting stone 1');
+  startCsTimers(); updateCsUI(); updateUI(); saveGame();
+};
+const SUPABASE_URL = 'https://' + 'tqzjyaeqwgwjtuqoqeiu.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_O1fbyRieN7m6ujVgv1uEBg_2HWf2t4G';
+
+const myPlayerId = 'player_' + Math.floor(Math.random() * 100000);
+const remotePlayers = {};
+let mpChannel = null;
+
+function createRemoteAvatar(id) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.5, 0.5, 1.4, 16),
+    new THREE.MeshStandardMaterial({ color: 0xe67e22 })
+  );
+  b.position.y = 0.7;
+  const h = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 16, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf1c40f })
+  );
+  h.position.y = 1.65;
+  g.add(b, h);
+  scene.add(g);
+  remotePlayers[id] = g;
+  return g;
+}
+
+if (createClient && SUPABASE_URL.startsWith('http')) {
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  mpChannel = sb.channel('enterey-world', {
+    config: { presence: { key: myPlayerId } }
+  });
+
+  mpChannel
+    .on('presence', { event: 'sync' }, () => {
+      const onlineIds = Object.keys(mpChannel.presenceState());
+      document.getElementById('mp-status').textContent = '🟢 Онлайн: ' + onlineIds.length;
+      document.getElementById('mp-status').style.color = '#2ecc71';
+      for (const id in remotePlayers) {
+        if (!onlineIds.includes(id)) {
+          scene.remove(remotePlayers[id]);
+          delete remotePlayers[id];
+        }
+      }
+    })
+    .on('broadcast', { event: 'move' }, ({ payload }) => {
+      if (payload.id === myPlayerId || payload.planet !== state.planet) return;
+      const av = remotePlayers[payload.id] || createRemoteAvatar(payload.id);
+      av.position.set(payload.x, 0, payload.z);
+    })
+    .subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await mpChannel.track({ online_at: new Date().toISOString() });
+      }
+    });
+
+  setInterval(() => {
+    if (mpChannel) {
+      mpChannel.send({
+        type: 'broadcast',
+        event: 'move',
+        payload: {
+          id: myPlayerId,
+          x: playerGroup.position.x,
+          z: playerGroup.position.z,
+          planet: state.planet
+        }
+      });
+    }
+  }, 80);
+}
+
+function loadGame() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) return false;
+  try {
+    const data = JSON.parse(raw);
+    state.money = data.money || 0;
+    state.tutorialStep = data.tutorialStep || 1;
+    state.planet = data.planet || 'Ентерей';
+    if (data.inv) Object.assign(state.inv, data.inv);
+    if (data.customCreations) {
+      state.customCreations = data.customCreations;
+      data.customCreations.forEach(c => catalogItems.push(c));
+    }
+    state.cwLevel = data.cwLevel || 0;
+    state.csLevel = data.csLevel || 0;
+    if (data.savedBlueprints) Object.assign(savedBlueprints, data.savedBlueprints);
+    if (data.playerPos) {
+      playerGroup.position.set(data.playerPos.x || 0, 0, data.playerPos.z || 0);
+    }
+
+    document.getElementById('planet-name').textContent = state.planet;
+    populatePlanet(state.planet);
+
+    if (data.buildings) {
+      data.buildings.forEach(bd => {
+        if (bd.type === 'pad') {
+          buildSpacePad(bd.x, bd.z);
+        } else if (bd.voxels) {
+          const sc = bd.type === 'bigwb' ? 0.35 : 0.45;
+          buildVoxelStructure(bd.voxels, bd.type, bd.x, bd.z, sc);
+          const last = state.buildings[state.buildings.length - 1];
+          last.userData.code = bd.code;
+        }
+      });
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+window.addEventListener('keydown', (e) => {
+  state.keys[e.code] = true;
+  if (document.activeElement.tagName === 'TEXTAREA') return;
+  if (e.code === 'KeyR' || e.key.toLowerCase() === 'к') {
+    if (state.bpOpen) { state.bpOpen = false; document.getElementById('blueprint-modal').style.display = 'none'; }
+    else openBlueprint(5);
+  }
+  if (e.code === 'KeyE' || e.key.toLowerCase() === 'у') toggleFullInventory();
+  if (e.code === 'Escape') {
+    state.bpOpen = false; state.invOpen = false;
+    document.getElementById('blueprint-modal').style.display = 'none';
+    document.getElementById('inv-modal').style.display = 'none';
+    document.getElementById('space-modal').style.display = 'none';
+  }
+});
+window.addEventListener('keyup', (e) => state.keys[e.code] = false);
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function checkTutorial() {
+  const tut = document.getElementById('tutorial-box').firstElementChild;
+  const miniWrap = document.getElementById('tut-mini-wrap');
+  if (state.tutorialStep === 1) {
+    if (state.inv.wood >= 9) {
+      state.tutorialStep = 2;
+      tut.innerHTML = '📜 <b>Шаг 2:</b> Нажми <b>К</b> и выложи верстак (9 деревьев на слое Y=0):';
+      miniWrap.style.display = 'flex';
+    } else document.getElementById('tut-progress').textContent = state.inv.wood + '/9';
+  } else if (state.tutorialStep === 3) {
+    miniWrap.style.display = 'none';
+    tut.innerHTML = '📜 <b>Готово!</b> Поставь верстак (10×10×10), скрафти Большой верстак (20×20×20) и лети на Ракете!';
+  }
+}
+
+function updateUI() {
+  document.getElementById('money-val').textContent = state.money;
+  document.getElementById('inv-wood').textContent = state.inv.wood;
+  document.getElementById('inv-stone').textContent = state.inv.stone;
+  document.getElementById('inv-yellow').textContent = state.inv.yellow;
+  document.getElementById('inv-paper').textContent = state.inv.paper;
+  document.getElementById('inv-part').textContent = state.inv.part;
+  document.getElementById('inv-workbench').textContent = state.inv.workbench;
+  document.getElementById('inv-bigwb').textContent = state.inv.bigwb;
+  document.getElementById('inv-pad').textContent = state.inv.pad;
+  document.getElementById('inv-rocket').textContent = state.inv.rocket;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const speed = 0.16;
+  if (!state.bpOpen && !state.invOpen) {
+    if (state.keys['KeyW'] || state.keys['ArrowUp']) playerGroup.position.z -= speed;
+    if (state.keys['KeyS'] || state.keys['ArrowDown']) playerGroup.position.z += speed;
+    if (state.keys['KeyA'] || state.keys['ArrowLeft']) playerGroup.position.x -= speed;
+    if (state.keys['KeyD'] || state.keys['ArrowRight']) playerGroup.position.x += speed;
+  } else if (state.bpOpen) {
+    bpRenderer.render(bpScene, bpCamera);
+  }
+  camera.position.set(playerGroup.position.x, 14, playerGroup.position.z + 15);
+  camera.lookAt(playerGroup.position.x, 0, playerGroup.position.z);
+  renderer.render(scene, camera);
+}
+
+if (loadGame()) {
+  startCwTimers();
+  startCsTimers();
+  checkTutorial();
+} else {
+  populatePlanet('Ентерей');
+}
+updateCwUI();
+updateCsUI();
+updateUI();
+animate();
+</script>
+</body>
+</html>
