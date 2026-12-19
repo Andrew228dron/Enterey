@@ -83,6 +83,30 @@
     border-radius: 6px; text-align: center; cursor: pointer;
   }
   .inv-card:hover { border-color: #f1c40f; }
+  #mobile-controls {
+    display: none; position: fixed; inset: 0; pointer-events: none; z-index: 15;
+  }
+  .dpad {
+    position: fixed; bottom: 85px; left: 20px; width: 140px; height: 140px;
+    pointer-events: auto;
+  }
+  .m-btn {
+    position: absolute; width: 46px; height: 46px;
+    background: rgba(43, 36, 64, 0.78); border: 2px solid #f5b041;
+    border-radius: 10px; color: #fff; font-size: 18px; font-weight: bold;
+    display: flex; justify-content: center; align-items: center;
+    touch-action: none;
+  }
+  .m-btn:active { background: #f5b041; color: #12101c; }
+  .m-actions {
+    position: fixed; bottom: 95px; right: 20px;
+    display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+  }
+  .m-act-btn {
+    padding: 12px 16px; background: rgba(43, 36, 64, 0.85);
+    border: 2px solid #f5b041; border-radius: 10px;
+    color: #fff; font-size: 14px; font-weight: bold; touch-action: none;
+  }
 </style>
 </head>
 <body>
@@ -99,6 +123,7 @@
     <div class="money">💰 <span id="money-val">0</span>$</div>
     <div><b>WASD</b> | <b>E</b>: Инвентарь | <b>К</b>: Чертёж</div>
     <span id="mp-status" style="color:#f1c40f;">🟡 Офлайн</span>
+    <button id="btn-toggle-mobile" style="background:#8e44ad;">📱 Кнопки</button>
     <button id="btn-save-now" style="background:#2980b9;">💾 Сохранить</button>
     <button id="btn-reset-save" style="background:#c0392b;">🗑️ Сброс</button>
   </div>
