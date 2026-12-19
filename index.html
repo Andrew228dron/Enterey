@@ -107,6 +107,20 @@
     border: 2px solid #f5b041; border-radius: 10px;
     color: #fff; font-size: 14px; font-weight: bold; touch-action: none;
   }
+  #chat-box {
+    position: fixed; left: 14px; bottom: 82px; width: 290px; z-index: 16;
+    background: rgba(18, 16, 28, 0.82); border: 1px solid #483d6b;
+    border-radius: 8px; padding: 6px; font-size: 12px;
+  }
+  #chat-msgs {
+    height: 95px; overflow-y: auto; margin-bottom: 5px;
+    display: flex; flex-direction: column; gap: 3px; word-break: break-word;
+  }
+  #chat-form { display: flex; gap: 4px; }
+  #chat-input {
+    flex: 1; background: #0d1b2a; color: #fff; border: 1px solid #415a77;
+    border-radius: 4px; padding: 4px 6px; font-size: 12px;
+  }
 </style>
 </head>
 <body>
@@ -278,6 +292,13 @@
     <button class="m-act-btn" id="m-btn-inv">🎒 Инвентарь [E]</button>
   </div>
 </div>
+<div id="chat-box">
+  <div id="chat-msgs"><div style="color:#aaa;">💬 Общий чат планеты (нажми Enter):</div></div>
+  <form id="chat-form">
+    <input id="chat-input" type="text" placeholder="Написать в чат..." maxlength="120" autocomplete="off">
+    <button type="submit" style="background:#27ae60; padding:4px 8px;">➤</button>
+  </form>
+</div>
 <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -387,25 +408,32 @@ function spawnNatureItem(type, x, z) {
   state.resources.push(obj);
 }
 
+function seededRand(seed) {
+  const x = Math.sin(seed * 9999.91) * 10000;
+  return x - Math.floor(x);
+}
+
 function populatePlanet(planetName) {
   state.resources.forEach(r => scene.remove(r));
   state.resources = new Array();
+  let s = planetName === 'Ентерей' ? 100 : (planetName === 'Крион' ? 200 : 300);
+
   if (planetName === 'Ентерей') {
     scene.background = new THREE.Color(0x161126);
     groundMat.color.setHex(0x2d2147);
-    for (let i = 0; i < 18; i++) spawnNatureItem('tree', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
-    for (let i = 0; i < 14; i++) spawnNatureItem('rock', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
-    for (let i = 0; i < 20; i++) spawnNatureItem('paper', (Math.random() - 0.5) * 55, (Math.random() - 0.5) * 55);
+    for (let i = 0; i < 18; i++) spawnNatureItem('tree', (seededRand(s++) - 0.5) * 60, (seededRand(s++) - 0.5) * 60);
+    for (let i = 0; i < 14; i++) spawnNatureItem('rock', (seededRand(s++) - 0.5) * 60, (seededRand(s++) - 0.5) * 60);
+    for (let i = 0; i < 20; i++) spawnNatureItem('paper', (seededRand(s++) - 0.5) * 55, (seededRand(s++) - 0.5) * 55);
   } else if (planetName === 'Крион') {
     scene.background = new THREE.Color(0x0b2239);
     groundMat.color.setHex(0x1b4f72);
-    for (let i = 0; i < 18; i++) spawnNatureItem('crystal', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
-    for (let i = 0; i < 12; i++) spawnNatureItem('rock', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
+    for (let i = 0; i < 18; i++) spawnNatureItem('crystal', (seededRand(s++) - 0.5) * 60, (seededRand(s++) - 0.5) * 60);
+    for (let i = 0; i < 12; i++) spawnNatureItem('rock', (seededRand(s++) - 0.5) * 60, (seededRand(s++) - 0.5) * 60);
   } else if (planetName === 'Вулкан') {
     scene.background = new THREE.Color(0x2b0d0d);
     groundMat.color.setHex(0x4a1818);
-    for (let i = 0; i < 18; i++) spawnNatureItem('magma', (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60);
-    for (let i = 0; i < 12; i++) spawnNatureItem('paper', (Math.random() - 0.5) * 55, (Math.random() - 0.5) * 55);
+    for (let i = 0; i < 18; i++) spawnNatureItem('magma', (seededRand(s++) - 0.5) * 60, (seededRand(s++) - 0.5) * 60);
+    for (let i = 0; i < 12; i++) spawnNatureItem('paper', (seededRand(s++) - 0.5) * 55, (seededRand(s++) - 0.5) * 55);
   }
 }
 
@@ -554,24 +582,31 @@ window.addEventListener('click', (e) => {
     }
   }
 
-  const groundHits = raycaster.intersectObject(ground);
+    const groundHits = raycaster.intersectObject(ground);
   if (groundHits.length > 0) {
     const pt = groundHits[0].point;
     if (state.hand === 'workbench' && state.inv.workbench > 0) {
       state.inv.workbench--;
-      buildVoxelStructure(savedBlueprints.workbench || defaultWbVoxels, 'workbench', pt.x, pt.z, 0.45);
+      const vox = savedBlueprints.workbench || defaultWbVoxels;
+      buildVoxelStructure(vox, 'workbench', pt.x, pt.z, 0.45);
+      publishBuildingToCloud('workbench', pt.x, pt.z, null, vox);
       updateUI(); saveGame();
     } else if (state.hand === 'bigwb' && state.inv.bigwb > 0) {
       state.inv.bigwb--;
-      buildVoxelStructure(savedBlueprints.bigwb || defaultBigWbVoxels, 'bigwb', pt.x, pt.z, 0.35);
+      const vox = savedBlueprints.bigwb || defaultBigWbVoxels;
+      buildVoxelStructure(vox, 'bigwb', pt.x, pt.z, 0.35);
+      publishBuildingToCloud('bigwb', pt.x, pt.z, null, vox);
       updateUI(); saveGame();
     } else if (state.hand === 'rocket' && state.inv.rocket > 0) {
       state.inv.rocket--;
-      buildVoxelStructure(savedBlueprints.rocket || defaultRocketVoxels, 'rocket', pt.x, pt.z, 0.45);
+      const vox = savedBlueprints.rocket || defaultRocketVoxels;
+      buildVoxelStructure(vox, 'rocket', pt.x, pt.z, 0.45);
+      publishBuildingToCloud('rocket', pt.x, pt.z, null, vox);
       updateUI(); saveGame();
     } else if (state.hand === 'pad' && state.inv.pad > 0) {
       state.inv.pad--;
       buildSpacePad(pt.x, pt.z);
+      publishBuildingToCloud('pad', pt.x, pt.z, null, null);
       updateUI(); saveGame();
     } else if (state.hand === 'customItem' && state.activeCustomIdx >= 0) {
       const item = state.customCreations[state.activeCustomIdx];
@@ -580,6 +615,7 @@ window.addEventListener('click', (e) => {
         buildVoxelStructure(item.voxels, 'customStruct', pt.x, pt.z, 0.45);
         const lastStruct = state.buildings[state.buildings.length - 1];
         lastStruct.userData.code = item.code;
+        publishBuildingToCloud('customStruct', pt.x, pt.z, item.code, item.voxels);
         updateUI(); saveGame();
       }
     }
@@ -1304,9 +1340,24 @@ document.getElementById('btn-upgrade-cs').onclick = () => {
 const SUPABASE_URL = 'https://' + 'tqzjyaeqwgwjtuqoqeiu.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_O1fbyRieN7m6ujVgv1uEBg_2HWf2t4G';
 
-const myPlayerId = 'player_' + Math.floor(Math.random() * 100000);
+let myNick = localStorage.getItem('enterey_nick');
+if (!myNick) {
+  myNick = prompt('Введи свой никнейм для мультиплеера:', 'Игрок_' + Math.floor(Math.random() * 999)) || 'Игрок';
+  localStorage.setItem('enterey_nick', myNick);
+}
+
+const myPlayerId = 'p_' + Math.floor(Math.random() * 1000000);
 const remotePlayers = {};
+let sb = null;
 let mpChannel = null;
+
+function addChatMessage(author, text, color = '#f1c40f') {
+  const box = document.getElementById('chat-msgs');
+  const line = document.createElement('div');
+  line.innerHTML = '<b style="color:' + color + ';">' + author + ':</b> ' + text;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
 
 function createRemoteAvatar(id) {
   const g = new THREE.Group();
@@ -1326,11 +1377,62 @@ function createRemoteAvatar(id) {
   return g;
 }
 
+function renderSharedBuilding(bd) {
+  if (bd.planet !== state.planet) return;
+  if (bd.b_type === 'pad') {
+    buildSpacePad(bd.x, bd.z);
+  } else if (bd.voxels) {
+    const sc = bd.b_type === 'bigwb' ? 0.35 : 0.45;
+    buildVoxelStructure(bd.voxels, bd.b_type, bd.x, bd.z, sc);
+    const last = state.buildings[state.buildings.length - 1];
+    last.userData.code = bd.code;
+  }
+}
+
+async function syncWorldFromCloud() {
+  if (!sb) return;
+  // 1. Загружаем все общие кастомные структуры и предметы
+  const { data: customs } = await sb.from('shared_customs').select('*');
+  if (customs) {
+    customs.forEach(c => {
+      if (!state.customCreations.some(x => x.name === c.name)) {
+        const obj = { name: c.name, code: c.code, voxels: c.voxels, count: 1 };
+        state.customCreations.push(obj);
+        catalogItems.push(obj);
+      }
+    });
+  }
+
+  // 2. Очищаем локальные постройки и ставим точные общие постройки планеты
+  state.buildings.forEach(b => scene.remove(b));
+  state.buildings = new Array();
+
+  const { data: builds } = await sb.from('world_buildings').select('*').eq('planet', state.planet);
+  if (builds) {
+    builds.forEach(bd => renderSharedBuilding(bd));
+  }
+}
+
+window.publishBuildingToCloud = async (bType, x, z, code, voxels) => {
+  if (!sb) return;
+  const row = { planet: state.planet, b_type: bType, x: x, z: z, code: code || null, voxels: voxels || null };
+  await sb.from('world_buildings').insert([row]);
+  if (mpChannel) {
+    mpChannel.send({ type: 'broadcast', event: 'new_build', payload: row });
+  }
+};
+
+window.publishCustomToCloud = async (item) => {
+  if (!sb) return;
+  await sb.from('shared_customs').insert([{ name: item.name, code: item.code, voxels: item.voxels }]);
+  if (mpChannel) {
+    mpChannel.send({ type: 'broadcast', event: 'new_custom', payload: item });
+  }
+};
+
 if (createClient && SUPABASE_URL.startsWith('http')) {
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  mpChannel = sb.channel('enterey-world', {
-    config: { presence: { key: myPlayerId } }
-  });
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  mpChannel = sb.channel('enterey-global', { config: { presence: { key: myPlayerId } } });
 
   mpChannel
     .on('presence', { event: 'sync' }, () => {
@@ -1349,9 +1451,25 @@ if (createClient && SUPABASE_URL.startsWith('http')) {
       const av = remotePlayers[payload.id] || createRemoteAvatar(payload.id);
       av.position.set(payload.x, 0, payload.z);
     })
+    .on('broadcast', { event: 'chat' }, ({ payload }) => {
+      addChatMessage(payload.nick, payload.text, payload.id === myPlayerId ? '#2ecc71' : '#f1c40f');
+    })
+    .on('broadcast', { event: 'new_build' }, ({ payload }) => {
+      if (payload.planet === state.planet) renderSharedBuilding(payload);
+    })
+    .on('broadcast', { event: 'new_custom' }, ({ payload }) => {
+      if (!state.customCreations.some(x => x.name === payload.name)) {
+        const obj = { name: payload.name, code: payload.code, voxels: payload.voxels, count: 1 };
+        state.customCreations.push(obj);
+        catalogItems.push(obj);
+        addChatMessage('Система', 'Добавлена новая общая структура: ' + payload.name, '#9b59b6');
+      }
+    })
     .subscribe(async (status) => {
       if (status === 'SUBSCRIBED') {
-        await mpChannel.track({ online_at: new Date().toISOString() });
+        await mpChannel.track({ nick: myNick });
+        addChatMessage('Система', myNick + ' вошёл в игру!', '#3498db');
+        await syncWorldFromCloud();
       }
     });
 
@@ -1360,16 +1478,24 @@ if (createClient && SUPABASE_URL.startsWith('http')) {
       mpChannel.send({
         type: 'broadcast',
         event: 'move',
-        payload: {
-          id: myPlayerId,
-          x: playerGroup.position.x,
-          z: playerGroup.position.z,
-          planet: state.planet
-        }
+        payload: { id: myPlayerId, x: playerGroup.position.x, z: playerGroup.position.z, planet: state.planet }
       });
     }
   }, 80);
 }
+
+document.getElementById('chat-form').onsubmit = (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('chat-input');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  inp.blur();
+  addChatMessage(myNick, txt, '#2ecc71');
+  if (mpChannel) {
+    mpChannel.send({ type: 'broadcast', event: 'chat', payload: { id: myPlayerId, nick: myNick, text: txt } });
+  }
+};
 
 function loadGame() {
   const raw = localStorage.getItem(SAVE_KEY);
@@ -1380,40 +1506,23 @@ function loadGame() {
     state.tutorialStep = data.tutorialStep || 1;
     state.planet = data.planet || 'Ентерей';
     if (data.inv) Object.assign(state.inv, data.inv);
-    if (data.customCreations) {
-      state.customCreations = data.customCreations;
-      data.customCreations.forEach(c => catalogItems.push(c));
-    }
     state.cwLevel = data.cwLevel || 0;
     state.csLevel = data.csLevel || 0;
     if (data.savedBlueprints) Object.assign(savedBlueprints, data.savedBlueprints);
-    if (data.playerPos) {
-      playerGroup.position.set(data.playerPos.x || 0, 0, data.playerPos.z || 0);
-    }
-
     document.getElementById('planet-name').textContent = state.planet;
     populatePlanet(state.planet);
-
-    if (data.buildings) {
-      data.buildings.forEach(bd => {
-        if (bd.type === 'pad') {
-          buildSpacePad(bd.x, bd.z);
-        } else if (bd.voxels) {
-          const sc = bd.type === 'bigwb' ? 0.35 : 0.45;
-          buildVoxelStructure(bd.voxels, bd.type, bd.x, bd.z, sc);
-          const last = state.buildings[state.buildings.length - 1];
-          last.userData.code = bd.code;
-        }
-      });
-    }
     return true;
   } catch (e) {
     return false;
   }
 }
+ {
+  const raw = localStorage.getItem(SAVE_KEY);
+}
+
 window.addEventListener('keydown', (e) => {
   state.keys[e.code] = true;
-  if (document.activeElement.tagName === 'TEXTAREA') return;
+  if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT') return;
   if (e.code === 'KeyR' || e.key.toLowerCase() === 'к') {
     if (state.bpOpen) { state.bpOpen = false; document.getElementById('blueprint-modal').style.display = 'none'; }
     else openBlueprint(5);
@@ -1461,6 +1570,46 @@ function updateUI() {
   document.getElementById('inv-rocket').textContent = state.inv.rocket;
 }
 
+const mobControls = document.getElementById('mobile-controls');
+let mobVisible = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+if (mobControls) mobControls.style.display = mobVisible ? 'block' : 'none';
+
+document.querySelectorAll('.m-btn').forEach(btn => {
+  const code = btn.dataset.key;
+  const startMove = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btn.setPointerCapture(e.pointerId);
+    state.keys[code] = true;
+    btn.style.background = '#f5b041';
+  };
+  const stopMove = (e) => {
+    e.preventDefault();
+    state.keys[code] = false;
+    btn.style.background = '';
+  };
+  btn.addEventListener('pointerdown', startMove);
+  btn.addEventListener('pointerup', stopMove);
+  btn.addEventListener('pointercancel', stopMove);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+const mBtnBp = document.getElementById('m-btn-bp');
+if (mBtnBp) {
+  mBtnBp.onclick = () => {
+    if (state.bpOpen) { state.bpOpen = false; document.getElementById('blueprint-modal').style.display = 'none'; }
+    else openBlueprint(5);
+  };
+}
+const mBtnInv = document.getElementById('m-btn-inv');
+if (mBtnInv) mBtnInv.onclick = () => toggleFullInventory();
+
+window.addEventListener('touchstart', () => {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}, { once: true });
+
 function animate() {
   requestAnimationFrame(animate);
   const speed = 0.16;
@@ -1487,26 +1636,6 @@ if (loadGame()) {
 updateCwUI();
 updateCsUI();
 updateUI();
-document.querySelectorAll('.m-btn').forEach(btn => {
-  const code = btn.dataset.key;
-  const press = (e) => { e.preventDefault(); state.keys[code] = true; };
-  const release = (e) => { e.preventDefault(); state.keys[code] = false; };
-  btn.addEventListener('touchstart', press, { passive: false });
-  btn.addEventListener('touchend', release, { passive: false });
-  btn.addEventListener('mousedown', press);
-  btn.addEventListener('mouseup', release);
-  btn.addEventListener('mouseleave', release);
-});
-
-document.getElementById('m-btn-bp').onclick = () => {
-  if (state.bpOpen) {
-    state.bpOpen = false;
-    document.getElementById('blueprint-modal').style.display = 'none';
-  } else {
-    openBlueprint(5);
-  }
-};
-document.getElementById('m-btn-inv').onclick = () => toggleFullInventory();
 animate();
 </script>
 </body>
